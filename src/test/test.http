@@ -1,0 +1,227 @@
+# Copy http-client.private.env.json.example to http-client.private.env.json,
+# fill the credentials and IDs, then select the local environment in the HTTP Client.
+@baseUrl = http://localhost:8080
+
+### ========== 登录获取Token ==========
+
+### 普通用户登录
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{demoUsername}}",
+  "password": "{{demoPassword}}"
+}
+> {%
+    // 登录成功后把token存进环境变量
+    client.global.set("token", response.body.data.token);
+%}
+
+### 管理员登录
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{adminUsername}}",
+  "password": "{{adminPassword}}"
+}
+
+
+
+### 小说缓存
+GET {{baseUrl}}/novels/{{novelId}}
+Authorization: Bearer {{token}}
+
+
+
+
+
+
+### Comment module HTTP tests (IntelliJ IDEA HTTP Client)
+### Set novelId and chapterId in the local HTTP Client environment.
+### Requires a published novel. The JWT must belong to the comment owner.
+
+
+### 1. Create root comment
+POST {{baseUrl}}/comments
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "novelId": {{novelId}},
+  "chapterId": null,
+  "rootId": null,
+  "parentId": null,
+  "content": "HTTP测试：顶级评论"
+}
+
+> {%
+    const body = response.body;
+    client.test("创建顶级评论成功", () => {
+        client.assert(response.status === 200, "HTTP status should be 200");
+        client.assert(body.data && body.data.id, "response.data.id should exist");
+    });
+    if (body.data && body.data.id) client.global.set("rootCommentId", String(body.data.id));
+%}
+
+### 2. Reply to root
+POST {{baseUrl}}/comments
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "novelId": {{novelId}},
+  "chapterId": null,
+  "rootId": {{rootCommentId}},
+  "parentId": {{rootCommentId}},
+  "content": "HTTP测试：回复顶级评论"
+}
+
+> {%
+    const body = response.body;
+    client.test("创建一级回复成功", () => {
+        client.assert(response.status === 200, "HTTP status should be 200");
+        client.assert(body.data && body.data.id, "response.data.id should exist");
+    });
+    if (body.data && body.data.id) client.global.set("reply1Id", String(body.data.id));
+%}
+
+### 3. Reply to a reply (nested reply)
+POST {{baseUrl}}/comments
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "novelId": {{novelId}},
+  "chapterId": null,
+  "rootId": {{rootCommentId}},
+  "parentId": {{reply1Id}},
+  "content": "HTTP测试：回复另一条回复"
+}
+
+> {%
+    const body = response.body;
+    client.test("创建多级回复成功", () => {
+        client.assert(response.status === 200, "HTTP status should be 200");
+        client.assert(body.data && body.data.id, "response.data.id should exist");
+    });
+    if (body.data && body.data.id) client.global.set("reply2Id", String(body.data.id));
+%}
+
+### 4. List comments and verify nested replies are grouped under root
+GET {{baseUrl}}/novels/{{novelId}}/comments?page=1&size=10
+Authorization: Bearer {{token}}
+
+> {%
+    const body = response.body;
+    client.test("查询评论及多级回复成功", () => {
+        client.assert(response.status === 200, "HTTP status should be 200");
+        client.assert(body.data && Array.isArray(body.data.records), "data.records should exist");
+        const root = body.data.records.find(x => String(x.id) === client.global.get("rootCommentId"));
+        client.assert(!!root, "root comment should exist");
+        client.assert(root && Array.isArray(root.replies), "root.replies should be an array");
+        if (root && Array.isArray(root.replies)) {
+            client.assert(root.replies.some(x => String(x.id) === client.global.get("reply1Id")), "reply1 should exist");
+            client.assert(root.replies.some(x => String(x.id) === client.global.get("reply2Id")), "reply2 should exist");
+        }
+    });
+%}
+
+### 5. Delete ordinary reply (logical delete)
+DELETE {{baseUrl}}/comments/{{reply1Id}}
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("删除普通回复请求成功", () => client.assert(response.status === 200, "HTTP status should be 200"));
+%}
+
+### 6. Verify placeholder and child reply remain
+GET {{baseUrl}}/novels/{{novelId}}/comments?page=1&size=10
+Authorization: Bearer {{token}}
+
+> {%
+    const body = response.body;
+    client.test("普通回复删除后保留占位及下级回复", () => {
+        const root = body.data.records.find(x => String(x.id) === client.global.get("rootCommentId"));
+        client.assert(!!root, "root should remain");
+        const deletedReply = root && root.replies.find(x => String(x.id) === client.global.get("reply1Id"));
+        const childReply = root && root.replies.find(x => String(x.id) === client.global.get("reply2Id"));
+        client.assert(!!deletedReply, "deleted reply placeholder should remain");
+        client.assert(deletedReply && deletedReply.content === "该评论已删除", "placeholder content should match");
+        client.assert(!!childReply, "child reply should remain");
+    });
+%}
+
+### 7. Create a separate root for tree-deletion test
+POST {{baseUrl}}/comments
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "novelId": {{novelId}},
+  "chapterId": null,
+  "rootId": null,
+  "parentId": null,
+  "content": "HTTP测试：准备整棵树删除"
+}
+
+> {%
+    const body = response.body;
+    client.test("创建待删除根评论成功", () => {
+        client.assert(response.status === 200, "HTTP status should be 200");
+        client.assert(body.data && body.data.id, "response.data.id should exist");
+    });
+    if (body.data && body.data.id) client.global.set("treeRootId", String(body.data.id));
+%}
+
+### 8. Create a reply under the second root
+POST {{baseUrl}}/comments
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "novelId": {{novelId}},
+  "chapterId": null,
+  "rootId": {{treeRootId}},
+  "parentId": {{treeRootId}},
+  "content": "HTTP测试：整棵树中的回复"
+}
+
+> {%
+    const body = response.body;
+    client.test("创建待删除树的回复成功", () => {
+        client.assert(response.status === 200, "HTTP status should be 200");
+        client.assert(body.data && body.data.id, "response.data.id should exist");
+    });
+    if (body.data && body.data.id) client.global.set("treeReplyId", String(body.data.id));
+%}
+
+### 9. Delete root; all replies should be physically deleted
+DELETE {{baseUrl}}/comments/{{treeRootId}}
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("删除顶级评论树成功", () => client.assert(response.status === 200, "HTTP status should be 200"));
+%}
+
+### 10. Verify deleted root is absent
+GET {{baseUrl}}/novels/{{novelId}}/comments?page=1&size=10
+Authorization: Bearer {{token}}
+
+> {%
+    const body = response.body;
+    client.test("顶级评论树删除后根评论不再出现", () => {
+        client.assert(response.status === 200, "HTTP status should be 200");
+        const records = body.data.records || [];
+        client.assert(!records.some(x => String(x.id) === client.global.get("treeRootId")), "deleted root should be absent");
+    });
+%}
+
+### 11. Optional chapter comment listing (set chapterId first)
+# GET {{baseUrl}}/novels/{{novelId}}/chapters/{{chapterId}}/comments?page=1&size=10
+# Authorization: Bearer {{token}}
+
+### Notes:
+### - This request set tests reader comments. Moderation is handled by the admin routes.
+### - This file assumes Result.success(...) serializes data under response.body.data.
+### - Verify comment_count through your novel detail API or database after each create/delete scenario.

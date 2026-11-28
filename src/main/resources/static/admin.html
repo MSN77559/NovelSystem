@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>管理后台 · 墨页</title>
+  <style>
+    :root { color-scheme: light; --bg: #f5f6f8; --ink: #1d1d1f; --muted: #626773; --line: #e5e8ee; --blue: #0071e3; --blue-ink: #0058b2; font-family: -apple-system, "SF Pro Display", Inter, "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); background: var(--bg); }
+    *, *::before, *::after { box-sizing: border-box; }
+    body, h1, h2, p { margin: 0; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    button:disabled { cursor: default; opacity: .55; }
+    a { color: inherit; text-decoration: none; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+    @layer components { .flex { display: flex; } .items-center { align-items: center; } .flex-wrap { flex-wrap: wrap; } }
+    .header { position: sticky; z-index: 3; top: 0; border-bottom: 1px solid var(--line); background: rgb(255 255 255 / 90%); backdrop-filter: blur(20px); }
+    .header-inner { display: flex; justify-content: space-between; gap: 8px 24px; width: min(calc(100% - 32px), 1320px); min-height: 62px; margin: auto; }
+    .brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 17px; font-weight: 650; }
+    .brand-icon { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 9px; color: #fff; background: var(--blue); }
+    .brand-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linejoin: round; }
+    .header-actions { justify-content: flex-end; gap: 2px 16px; }
+    .home-link, .quiet { display: inline-flex; align-items: center; min-height: 40px; padding: 0; border: 0; background: none; color: var(--muted); white-space: nowrap; font-size: 14px; }
+    .home-link:hover, .quiet:hover:not(:disabled) { color: var(--blue-ink); }
+    .operator { max-width: 150px; overflow: hidden; color: var(--ink); font-size: 14px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+
+    .frame { display: grid; align-items: start; gap: 20px; width: min(calc(100% - 32px), 1320px); margin: 22px auto 65px; }
+    .side { min-width: 0; }
+    .side-nav { gap: 5px; padding: 5px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+    .nav-button { min-height: 38px; padding: 0 11px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); text-align: left; white-space: nowrap; font-size: 14px; }
+    .nav-button:hover { background: #f3f5f8; color: var(--ink); }
+    .nav-button[aria-current] { background: #edf4ff; color: var(--blue-ink); font-weight: 650; }
+    .content { min-width: 0; }
+    .heading { display: flex; align-items: center; justify-content: space-between; gap: 8px 18px; margin-bottom: 21px; }
+    h1 { font-size: clamp(29px, 5vw, 41px); font-weight: 650; line-height: 1.16; letter-spacing: -.035em; }
+    h2 { font-size: 21px; font-weight: 650; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; }
+    .pill { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 15px; border: 1px solid var(--line); border-radius: 999px; background: #fff; white-space: nowrap; font-size: 14px; font-weight: 550; }
+    .pill:hover:not(:disabled) { border-color: #b0cff1; background: #f5f9ff; color: var(--blue-ink); }
+    .primary { border-color: transparent; color: #fff; background: var(--blue); }
+    .primary:hover:not(:disabled) { border-color: transparent; color: #fff; background: #0067cf; }
+    .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; margin-bottom: 19px; }
+    .metric { display: grid; justify-items: start; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 17px; color: var(--muted); background: #fff; text-align: left; font-size: 14px; transition: border-color 180ms ease; }
+    .metric:hover { border-color: #b0cff1; }
+    .metric strong { color: var(--ink); font-size: clamp(27px, 4.7vw, 37px); font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.035em; overflow-wrap: anywhere; }
+    .metric[data-section="novels"] { border-color: #d9e8fb; background: #edf4ff; }
+    .metric[data-section="novels"] strong { color: #1259a2; }
+    .message { color: var(--muted); font-size: 14px; line-height: 1.65; }
+    .overview-status { margin-block: -6px 15px; }
+
+    .panel { overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: #fff; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; min-height: 70px; padding: 14px 17px; border-bottom: 1px solid var(--line); }
+    .tabs { gap: 3px; padding: 4px; border-radius: 12px; background: #f3f5f8; }
+    .tab { min-height: 36px; padding: 0 10px; border: 1px solid transparent; border-radius: 9px; color: var(--muted); background: none; font-size: 14px; }
+    .tab[aria-pressed="true"] { border-color: #e2e7ef; color: var(--blue-ink); background: #fff; font-weight: 600; }
+    .filters { gap: 8px; }
+    input, select, textarea { border: 1px solid #dce1e8; border-radius: 10px; background: #fff; font-size: 16px; }
+    .query { width: min(235px, 100%); min-height: 40px; padding: 7px 11px; }
+    .filter-select { min-height: 40px; max-width: 100%; padding: 6px 9px; font-size: 14px; }
+    .table-scroll { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; table-layout: auto; }
+    th, td { padding: 11px 12px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); background: #fbfcfd; white-space: nowrap; font-size: 13px; font-weight: 550; }
+    td { height: 71px; font-size: 14px; }
+    th:first-child, td:first-child { padding-left: 17px; }
+    th:last-child, td:last-child { padding-right: 17px; text-align: right; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #fafbfd; }
+    .row-title, .row-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+    .row-title { font-weight: 600; line-height: 1.4; }
+    .row-sub { margin-top: 4px; color: var(--muted); font-size: 12px; -webkit-line-clamp: 1; }
+    .row-time { color: var(--muted); white-space: nowrap; font-size: 13px; }
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 8px; color: #525b69; background: #eef1f4; white-space: nowrap; font-size: 12px; font-weight: 550; }
+    .badge[data-tone="pending"] { color: #7c4908; background: #fff1d9; }
+    .badge[data-tone="active"] { color: #1d684e; background: #e7f4ee; }
+    .badge[data-tone="closed"] { color: #8c393b; background: #fceeee; }
+    .row-action { display: inline-flex; align-items: center; min-height: 36px; padding: 0 3px; border: 0; color: var(--blue-ink); background: none; white-space: nowrap; font-size: 14px; font-weight: 550; }
+    .row-action:hover { text-decoration: underline; }
+    .list-message { padding: 25px 17px; }
+    .pager { justify-content: space-between; gap: 8px; min-height: 60px; padding: 8px 17px; border-top: 1px solid var(--line); }
+    .page-buttons { gap: 10px; }
+
+    .gate { width: min(calc(100% - 32px), 460px); margin: clamp(33px, 9vw, 94px) auto; padding: clamp(24px, 4.5vw, 40px); border: 1px solid var(--line); border-radius: 24px; background: #fff; }
+    .gate .message { margin-top: 10px; }
+    .fields { display: grid; gap: 15px; margin-top: 22px; }
+    .fields label { display: grid; gap: 6px; color: var(--muted); font-size: 14px; }
+    .fields input, .fields select, .fields textarea { width: 100%; min-height: 43px; padding: 8px 11px; }
+    .fields textarea { min-height: 90px; resize: vertical; }
+    .fields .pill, .gate-action { justify-self: start; }
+    .gate-action { margin-top: 18px; }
+    .error { color: #a03132; font-size: 14px; line-height: 1.6; }
+    .dialog { width: min(calc(100% - 24px), 590px); max-height: 88dvh; margin: auto; padding: 24px; border: 1px solid var(--line); border-radius: 23px; color: var(--ink); background: #fff; }
+    .dialog::backdrop { background: rgb(17 27 46 / 39%); }
+    .dialog-head { display: flex; align-items: start; justify-content: space-between; gap: 15px; }
+    .dialog-title { margin-top: 13px; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+    .dialog-content { max-height: min(27vh, 220px); margin-top: 8px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .dialog-actions { justify-content: flex-end; gap: 8px; }
+    .toast { position: fixed; z-index: 6; inset: auto 0 max(20px, env(safe-area-inset-bottom)); width: max-content; max-width: calc(100% - 32px); margin: auto; padding: 12px 18px; border-radius: 999px; color: #fff; background: #222228; font-size: 14px; }
+    @media (max-width: 540px) {
+      .header-inner { padding-block: 5px; }
+      .operator, .time-column { display: none; }
+      th, td { padding-inline: 7px; }
+      th:first-child, td:first-child { padding-left: 11px; }
+      th:last-child, td:last-child { padding-right: 11px; }
+    }
+    @media (min-width: 760px) {
+      .frame { margin-top: 34px; }
+      .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
+      .metric { padding: 20px; }
+      .panel-head { padding-inline: 20px; }
+      th:first-child, td:first-child { padding-left: 20px; }
+      th:last-child, td:last-child { padding-right: 20px; }
+    }
+    @media (min-width: 1010px) {
+      .frame { grid-template-columns: 192px minmax(0, 1fr); gap: 27px; }
+      .side { position: sticky; top: 95px; }
+      .side-nav { display: grid; padding: 9px; }
+      .nav-button { min-height: 42px; padding-inline: 12px; }
+      .heading { margin-bottom: 24px; }
+    }
+  </style>
+  <script defer src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner flex items-center">
+      <a href="admin.html" class="brand"><span class="brand-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6.5C9.5 4.8 6 4.4 3 5.5v13c3-1.1 6.5-.7 9 1 2.5-1.7 6-2.1 9-1v-13c-3-1.1-6.5-.7-9 1zm0 0v13"/></svg></span>墨页管理台</a>
+      <div class="header-actions flex flex-wrap items-center">
+        <a class="home-link" href="index.html">返回阅读站</a>
+        <span class="operator" id="operator" hidden></span>
+        <button class="quiet" id="logout" type="button" hidden>退出登录</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="gate" id="gate" aria-labelledby="gate-title">
+    <h1 id="gate-title">管理员登录</h1>
+    <p class="message" id="gate-message" role="status">正在确认登录状态…</p>
+    <form class="fields" id="login" hidden>
+      <label>用户名<input name="username" autocomplete="username" required minlength="2" maxlength="20"></label>
+      <label>密码<input name="password" type="password" autocomplete="current-password" required minlength="6" maxlength="32"></label>
+      <p class="error" id="login-error" role="status" hidden></p>
+      <button class="pill primary" type="submit" id="login-submit">登录</button>
+    </form>
+    <button class="pill gate-action" id="gate-retry" type="button" hidden>重试</button>
+  </main>
+
+  <main class="frame" id="dashboard" hidden>
+    <aside class="side">
+      <nav class="side-nav flex flex-wrap" id="side-nav" aria-label="后台导航">
+        <button class="nav-button" type="button" data-section="overview" aria-current="page">管理概览</button>
+        <button class="nav-button" type="button" data-section="novels">小说审核</button>
+        <button class="nav-button" type="button" data-section="chapters">章节审核</button>
+        <button class="nav-button" type="button" data-section="authors">作者申请</button>
+        <button class="nav-button" type="button" data-section="users">用户管理</button>
+        <button class="nav-button" type="button" data-section="categories">分类管理</button>
+        <button class="nav-button" type="button" data-section="comments">评论管理</button>
+      </nav>
+    </aside>
+
+    <div class="content">
+      <div class="heading flex-wrap">
+        <div><h1 id="page-title">管理概览</h1><p class="message" id="demo-label" hidden>本地演示</p></div>
+        <button class="pill" id="refresh" type="button">刷新</button>
+      </div>
+      <section aria-label="平台统计" id="overview">
+        <div class="metrics" id="metrics">
+          <button class="metric" type="button" data-section="users"><span>注册用户</span><strong id="user-count">—</strong></button>
+          <button class="metric" type="button" data-section="novels"><span>待审核小说</span><strong id="pending-novels">—</strong></button>
+          <button class="metric" type="button" data-section="chapters"><span>待审核章节</span><strong id="pending-chapters">—</strong></button>
+          <button class="metric" type="button" data-section="authors"><span>待审作者申请</span><strong id="pending-authors">—</strong></button>
+        </div>
+        <p class="message overview-status" id="overview-status" role="status" hidden></p>
+      </section>
+
+      <section class="panel" aria-labelledby="panel-title">
+        <div class="panel-head">
+          <h2 id="panel-title">待审队列</h2>
+          <div class="tabs flex flex-wrap" id="queue-tabs" role="group" aria-label="待审类型">
+            <button class="tab" type="button" data-queue="novels" aria-pressed="true">小说</button>
+            <button class="tab" type="button" data-queue="chapters" aria-pressed="false">章节</button>
+            <button class="tab" type="button" data-queue="authors" aria-pressed="false">作者申请</button>
+          </div>
+          <form class="filters flex flex-wrap items-center" id="filters" hidden>
+            <input class="query" type="search" id="keyword" aria-label="搜索关键词">
+            <select class="filter-select" id="status-filter" aria-label="状态筛选"></select>
+            <button class="pill" type="submit">筛选</button>
+          </form>
+        </div>
+        <div class="table-scroll" id="table-wrap" hidden>
+          <table aria-labelledby="panel-title">
+            <thead><tr><th scope="col" id="subject-column">条目</th><th scope="col">状态</th><th scope="col" class="time-column" id="date-column">提交时间</th><th scope="col">操作</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="message list-message" id="list-status" role="status">正在加载…</p>
+        <div class="pager flex flex-wrap items-center" id="pager" hidden>
+          <p class="message" id="page-label"></p>
+          <div class="page-buttons flex items-center"><button class="quiet" id="previous" type="button">上一页</button><button class="quiet" id="next" type="button">下一页</button></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="dialog" id="action-dialog" aria-labelledby="action-title">
+    <div class="dialog-head"><h2 id="action-title">审核</h2></div>
+    <p class="dialog-title" id="action-subject"></p>
+    <p class="message dialog-content" id="action-content"></p>
+    <form class="fields" id="action-form">
+      <label id="decision-wrap">处理结果<select id="decision" required></select></label>
+      <label id="reason-wrap" hidden>驳回原因<textarea id="reason" maxlength="500" disabled></textarea></label>
+      <p class="error" id="action-error" role="status" hidden></p>
+      <div class="dialog-actions flex items-center"><button class="pill" id="cancel-action" type="button">取消</button><button class="pill primary" id="submit-action" type="submit">确认</button></div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <template id="row-template">
+    <tr>
+      <td><span class="row-title"></span><span class="row-sub"></span></td>
+      <td><span class="badge"></span></td>
+      <td class="row-time time-column"></td>
+      <td><button class="row-action" type="button" hidden></button><span class="message no-action">—</span></td>
+    </tr>
+  </template>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const demoMode = location.protocol === 'file:';
+    const tokenKey = 'moye-auth-token';
+    const formatNumber = new Intl.NumberFormat('zh-CN');
+    const pageSize = 6;
+    const login = $('login');
+    const dialog = $('action-dialog');
+    const statusField = $('status-filter');
+    const decision = $('decision');
+    const reasonField = $('reason');
+    const lists = {
+      novels: { title: '小说审核', path: 'admin/novels', column: '小说', keyword: '搜索小说名', filters: [['', '全部状态'], ['1', '待审核'], ['0', '草稿'], ['2', '已驳回'], ['3', '已发布'], ['4', '已完结'], ['5', '已下架']] },
+      chapters: { title: '章节审核', path: 'admin/chapters/pending', column: '章节' },
+      authors: { title: '作者申请', path: 'admin/authors/applications', column: '申请人' },
+      users: { title: '用户管理', path: 'admin/users', column: '用户', keyword: '搜索用户名或昵称', date: '注册时间' },
+      categories: { title: '分类管理', path: 'admin/categories', column: '分类' },
+      comments: { title: '评论管理', path: 'admin/comments', column: '评论', date: '发布时间', filters: [['', '全部状态'], ['1', '已显示'], ['0', '已隐藏']] },
+    };
+    const date = '2026-11-20T16:42:00';
+    const demoRows = {
+      novels: [
+        { id: 101, title: '渡口的旧信', authorName: '折松', categoryName: '仙侠', introduction: '一封没有落款的信，将守灯人引到沉睡多年的渡口。', status: 1, updatedAt: date },
+        { id: 102, title: '雨夜的留声机', authorName: '南渡鸦', categoryName: '悬疑', introduction: '雨夜里的留声机，开始播放明天才会发生的对话。', status: 1, updatedAt: '2026-11-20T13:25:00' },
+        { id: 103, title: '白昼潮汐', authorName: '许听澜', categoryName: '言情', introduction: '久别重逢那天，海岸退到了两人初见时的位置。', status: 1, updatedAt: '2026-11-19T20:10:00' },
+        { id: 104, title: '长安十二秋', authorName: '顾怀舟', categoryName: '历史', introduction: '一封迟到的家书卷入宫城旧案。', status: 1, updatedAt: '2026-11-19T15:10:00' },
+        { id: 105, title: '远星观测站', authorName: '陆见星', categoryName: '科幻', status: 3, updatedAt: '2026-11-18T12:35:00' },
+      ],
+      chapters: [
+        { id: 201, novelId: 101, chapterNo: 1, title: '渡口的灯', status: 1, content: '暮色沿着山脊落下，渡口还有一盏灯亮着。\n\n少年蹲在石阶上，一边等潮水退去，一边听着远处传来的几声木桨响。', createdAt: date },
+        { id: 202, novelId: 102, chapterNo: 3, title: '窗外有人', status: 1, content: '唱片转了第三圈时，电灯忽然熄了。', createdAt: date },
+      ],
+      authors: [
+        { id: 301, penName: '南渡鸦', username: 'night_ferry', introduction: '喜欢写旧街、雨夜和无处投递的来信。', status: 0, createdAt: date },
+        { id: 302, penName: '陆见星', username: 'starwatcher', introduction: '写科幻小说，关注人在漫长旅程中的选择。', status: 0, createdAt: date },
+      ],
+      users: [
+        { id: 1, nickname: '示例管理员', username: 'demo_admin', roles: ['ADMIN'], status: 1, createdAt: date },
+        { id: 2, nickname: '山下读者', username: 'moye_reader', roles: ['USER'], status: 1, createdAt: date },
+        { id: 3, nickname: '江岸来客', username: 'riverside', roles: ['AUTHOR'], status: 1, createdAt: date },
+        { id: 4, nickname: '木几', username: 'wooden_desk', roles: ['USER'], status: 0, createdAt: date },
+      ],
+      categories: [
+        { id: 1, name: '仙侠', description: '修行、山川与志怪。', level: 1, status: 0 },
+        { id: 2, name: '科幻', description: '科技、星际与未来。', level: 1, status: 0 },
+        { id: 3, name: '悬疑', description: '调查与推理。', level: 1, status: 0 },
+      ],
+      comments: [
+        { id: 401, novelId: 101, nickname: '山下读者', content: '渡口那一段读起来很有画面感。', status: 1, createdAt: date },
+        { id: 402, novelId: 101, nickname: '木几', content: '想知道船上的信是谁写的。', status: 0, createdAt: date },
+      ],
+    };
+
+    function readToken() { try { return sessionStorage.getItem(tokenKey) || ''; } catch { return ''; } }
+    let token = readToken();
+    let account;
+    let view = 'overview';
+    let queue = 'novels';
+    let page = 1;
+    let pageCount = 1;
+    let filters = {};
+    let listRequest;
+    let overviewRequest;
+    let toastTimer;
+    let selection;
+    let submitting = false;
+
+    function setToken(value) {
+      token = value;
+      try { if (value) sessionStorage.setItem(tokenKey, value); else sessionStorage.removeItem(tokenKey); }
+      catch { /* Keep this page's session in memory. */ }
+    }
+
+    function inform(id, message) {
+      const element = $(id);
+      element.textContent = message;
+      element.hidden = !message;
+    }
+
+    function toast(message) {
+      clearTimeout(toastTimer);
+      inform('toast', message);
+      toastTimer = setTimeout(() => inform('toast', ''), 3300);
+    }
+
+    function showGate(message, retry = false) {
+      account = undefined;
+      listRequest?.abort();
+      overviewRequest?.abort();
+      if (dialog.open) dialog.close();
+      $('rows').replaceChildren();
+      $('dashboard').hidden = true;
+      $('operator').hidden = true;
+      $('logout').hidden = true;
+      $('gate').hidden = false;
+      $('gate-message').textContent = message;
+      login.hidden = demoMode || retry;
+      $('gate-retry').hidden = !demoMode && !retry;
+      $('gate-retry').textContent = demoMode ? '进入演示' : '重试';
+    }
+
+    function parseResult(json) {
+      return JSON.parse(json, (key, value, context) => {
+        // Assigned database IDs can exceed JavaScript's safe integer range.
+        if (typeof value === 'number' && Number.isInteger(value) && !Number.isSafeInteger(value) && /^\d+$/.test(context?.source || '')) return context.source;
+        return value;
+      });
+    }
+
+    async function request(path, { method = 'GET', body, auth = true, signal } = {}) {
+      const currentToken = token;
+      const headers = { Accept: 'application/json' };
+      if (auth && currentToken) headers.Authorization = `Bearer ${currentToken}`;
+      if (body) headers['Content-Type'] = 'application/json';
+      const timeout = AbortSignal.timeout(8000);
+      const response = await fetch(new URL(path, location.href), {
+        method, headers, body: body && JSON.stringify(body), signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+      });
+      const result = response.ok ? parseResult(await response.text()) : { code: response.status };
+      if (result.code === 200) return result.data;
+      if (auth && currentToken === token) {
+        if (result.code === 401) { setToken(''); showGate('登录已失效，请重新登录。'); }
+        if (result.code === 403) showGate('当前账号没有管理员权限。请使用管理员账号登录。');
+      }
+      throw Object.assign(new Error(result.msg || '请求失败，请重试。'), { code: result.code });
+    }
+
+    function validId(value) {
+      return (typeof value === 'string' || Number.isSafeInteger(value)) && /^[1-9]\d*$/.test(String(value));
+    }
+
+    function dateText(value) {
+      if (Array.isArray(value)) {
+        const [year, month, day] = value;
+        return [year, month, day].map(part => String(part).padStart(2, '0')).join('-');
+      }
+      return /^\d{4}-\d{2}-\d{2}/.test(value || '') ? value.slice(0, 10) : '—';
+    }
+
+    function stateOf(key, record) {
+      const status = Number(record.status);
+      if (key === 'authors' || key === 'chapters' || (key === 'novels' && status === 1)) return ['待审核', 'pending'];
+      if (key === 'novels') return ({ 0: ['草稿'], 2: ['已驳回', 'closed'], 3: ['已发布', 'active'], 4: ['已完结', 'active'], 5: ['已下架', 'closed'] })[status] || ['未知'];
+      if (key === 'users') return status === 1 ? ['正常', 'active'] : ['已禁用', 'closed'];
+      if (key === 'categories') return status === 0 ? ['已启用', 'active'] : ['已停用'];
+      if (removedComment(record)) return ['已删除'];
+      return status === 1 ? ['已显示', 'active'] : ['已隐藏'];
+    }
+
+    function removedComment(record) {
+      return record.content === '该评论已删除' && !record.username && !record.nickname;
+    }
+
+    function rowText(key, record) {
+      if (key === 'novels') return [record.title, [record.authorName, record.categoryName].filter(Boolean).join(' · '), record.introduction, record.updatedAt || record.createdAt];
+      if (key === 'chapters') return [record.title, `第 ${record.chapterNo} 章 · 小说 ID ${record.novelId}`, record.content, record.createdAt];
+      if (key === 'authors') return [record.penName, record.username ? `@${record.username}` : '', record.introduction, record.createdAt];
+      if (key === 'users') return [record.nickname || record.username, record.username ? `@${record.username}` : '', '', record.createdAt];
+      if (key === 'categories') return [record.name, record.level === 2 ? '二级分类' : '一级分类', record.description];
+      return [record.content, [record.nickname || record.username, `小说 ID ${record.novelId}`].filter(Boolean).join(' · '), '', record.createdAt];
+    }
+
+    function actionFor(key, record) {
+      if (!validId(record.id)) return null;
+      const id = encodeURIComponent(record.id);
+      const status = Number(record.status);
+      if (key === 'authors' || key === 'chapters' || (key === 'novels' && status === 1)) {
+        const path = `admin/${key}/${id}/review`;
+        const approved = key === 'authors' ? 1 : 3;
+        return { label: '审核', choices: [
+          { title: approved === 3 ? '通过并发布' : '通过申请', path, status: approved },
+          { title: '驳回', path, status: 2, reason: key !== 'authors' },
+        ] };
+      }
+      if (key === 'novels') {
+        if (status === 3 || status === 4) return { label: '下架', choices: [{ title: '确认下架', path: `admin/novels/${id}/take-down`, status: 5 }] };
+        if (status === 5) return { label: '重新发布', choices: [{ title: '确认重新发布', path: `admin/novels/${id}/republish`, status: 3 }] };
+      }
+      if (key === 'users' && String(account.id) !== String(record.id)) {
+        const title = status === 1 ? '禁用' : '启用';
+        return { label: title, choices: [{ title: `确认${title}`, path: `admin/users/${id}/status`, status: status === 1 ? 0 : 1 }] };
+      }
+      if (key === 'categories') {
+        const title = status === 0 ? '停用' : '启用';
+        return { label: title, choices: [{ title: `确认${title}`, path: `admin/categories/${id}/status`, status: status === 0 ? 1 : 0 }] };
+      }
+      if (key === 'comments' && !removedComment(record)) {
+        const title = status === 1 ? '隐藏' : '恢复显示';
+        return { label: title, choices: [{ title: `确认${title}`, path: `admin/comments/${id}/${status === 1 ? 'hide' : 'show'}`, status: status === 1 ? 0 : 1 }] };
+      }
+      return null;
+    }
+
+    function option(value, label) {
+      const entry = document.createElement('option');
+      entry.value = value;
+      entry.textContent = label;
+      return entry;
+    }
+
+    function choiceChanged() {
+      const chosen = decision.value === '' ? undefined : selection?.action.choices[Number(decision.value)];
+      reasonField.disabled = !chosen?.reason || submitting;
+      reasonField.required = Boolean(chosen?.reason);
+      $('reason-wrap').hidden = !chosen?.reason;
+      $('submit-action').disabled = !chosen || submitting;
+      $('submit-action').textContent = chosen?.title || '确认';
+    }
+
+    function prepareAction(record, action, title, content) {
+      selection = { record, action };
+      $('action-title').textContent = action.label;
+      $('action-subject').textContent = title;
+      inform('action-content', content || '');
+      inform('action-error', '');
+      reasonField.value = '';
+      $('decision-wrap').hidden = action.choices.length === 1;
+      decision.replaceChildren(...action.choices.map((choice, index) => option(index, choice.title)));
+      if (action.choices.length > 1) decision.prepend(option('', '选择审核结果'));
+      decision.value = action.choices.length === 1 ? '0' : '';
+      choiceChanged();
+      dialog.showModal();
+      $('cancel-action').focus();
+    }
+
+    async function submitAction(event) {
+      event.preventDefault();
+      if (submitting || !selection || decision.value === '') return;
+      const { record, action } = selection;
+      const choice = action.choices[Number(decision.value)];
+      const reason = reasonField.value.trim();
+      if (choice.reason && !reason) { inform('action-error', '请输入驳回原因。'); reasonField.focus(); return; }
+      submitting = true;
+      $('cancel-action').disabled = decision.disabled = true;
+      inform('action-error', '');
+      choiceChanged();
+      try {
+        if (demoMode) record.status = choice.status;
+        else {
+          const params = new URLSearchParams();
+          if (/\/(review|status)$/.test(choice.path)) params.set('status', choice.status);
+          if (choice.reason) params.set('reason', reason);
+          await request(choice.path + (params.size ? `?${params}` : ''), { method: 'PUT' });
+        }
+        if (dialog.open) dialog.close();
+        if (account) { toast('处理成功'); refresh(); }
+      } catch (error) {
+        if (dialog.open) inform('action-error', error.code ? error.message : '操作失败，请重试。');
+      } finally {
+        submitting = false;
+        $('cancel-action').disabled = decision.disabled = false;
+        choiceChanged();
+      }
+    }
+
+    function renderRows(key, records) {
+      const fragment = document.createDocumentFragment();
+      for (const record of records) {
+        const row = $('row-template').content.cloneNode(true);
+        const [title, subtitle, detail, when] = rowText(key, record);
+        const [label, tone] = stateOf(key, record);
+        row.querySelector('.row-title').textContent = title || '未命名';
+        row.querySelector('.row-sub').textContent = subtitle || '';
+        const badge = row.querySelector('.badge');
+        badge.textContent = label;
+        badge.dataset.tone = tone || '';
+        const time = row.querySelector('.row-time');
+        time.textContent = dateText(when);
+        time.hidden = key === 'categories';
+        const action = actionFor(key, record);
+        if (action) {
+          const button = row.querySelector('.row-action');
+          button.textContent = action.label;
+          button.setAttribute('aria-label', `${action.label} ${title || '该条目'}`);
+          button.hidden = false;
+          button.addEventListener('click', () => prepareAction(record, action, title, key === 'comments' ? record.content : detail));
+          row.querySelector('.no-action').hidden = true;
+        }
+        fragment.append(row);
+      }
+      $('rows').replaceChildren(fragment);
+    }
+
+    function demoList(key, params) {
+      let entries = demoRows[key];
+      if (key === 'authors') entries = entries.filter(record => record.status === 0);
+      if (key === 'chapters') entries = entries.filter(record => record.status === 1);
+      if (params.has('status')) entries = entries.filter(record => record.status === Number(params.get('status')));
+      const keyword = (params.get('keyword') || '').toLowerCase();
+      if (keyword) entries = entries.filter(record => rowText(key, record).slice(0, 2).some(text => (text || '').toLowerCase().includes(keyword)));
+      return { records: entries.slice((page - 1) * pageSize, page * pageSize), total: entries.length };
+    }
+
+    async function loadList() {
+      if (!account) return;
+      listRequest?.abort();
+      const pending = new AbortController();
+      listRequest = pending;
+      const key = view === 'overview' ? queue : view;
+      const config = lists[key];
+      const params = new URLSearchParams({ page, size: pageSize });
+      if (filters.keyword) params.set('keyword', filters.keyword);
+      if (filters.status !== undefined && filters.status !== '') params.set('status', filters.status);
+      $('table-wrap').hidden = true;
+      $('pager').hidden = true;
+      inform('list-status', '正在加载…');
+      try {
+        let result;
+        if (demoMode) result = demoList(key, params);
+        else {
+          const data = await request(`${config.path}?${params}`, { signal: pending.signal });
+          result = Array.isArray(data) ? { records: data.slice((page - 1) * pageSize, page * pageSize), total: data.length } : data;
+        }
+        if (pending !== listRequest || !account) return;
+        pageCount = Math.max(1, Math.ceil(Number(result.total) / pageSize));
+        if (page > pageCount) { page = pageCount; return loadList(); }
+        renderRows(key, result.records);
+        $('table-wrap').hidden = !result.records.length;
+        inform('list-status', result.records.length ? '' : (view === 'overview' || key === 'authors' || key === 'chapters' ? '暂无待审记录。' : '没有匹配的记录。'));
+        $('pager').hidden = !result.total;
+        $('page-label').textContent = `共 ${formatNumber.format(result.total)} 条 · 第 ${page} / ${pageCount} 页`;
+        $('previous').disabled = page <= 1;
+        $('next').disabled = page >= pageCount;
+      } catch (error) {
+        if (pending !== listRequest || !account || pending.signal.aborted) return;
+        inform('list-status', error.code === 429 ? error.message : '列表加载失败，请点击刷新重试。');
+      }
+    }
+
+    async function loadOverview() {
+      if (!account || view !== 'overview') return;
+      overviewRequest?.abort();
+      const pending = new AbortController();
+      overviewRequest = pending;
+      inform('overview-status', '');
+      try {
+        const data = demoMode ? {
+          userCount: demoRows.users.length,
+          pendingNovels: demoRows.novels.filter(record => record.status === 1).length,
+          pendingChapters: demoRows.chapters.filter(record => record.status === 1).length,
+          pendingAuthors: demoRows.authors.filter(record => record.status === 0).length,
+        } : await request('admin/overview', { signal: pending.signal });
+        if (pending !== overviewRequest || !account) return;
+        for (const [id, key] of Object.entries({ 'user-count': 'userCount', 'pending-novels': 'pendingNovels', 'pending-chapters': 'pendingChapters', 'pending-authors': 'pendingAuthors' })) {
+          $(id).textContent = formatNumber.format(Number(data[key]));
+        }
+      } catch (error) {
+        if (pending === overviewRequest && account && !pending.signal.aborted) inform('overview-status', '统计加载失败，请点击刷新重试。');
+      }
+    }
+
+    function refresh() { loadOverview(); loadList(); }
+
+    function switchView(nextView) {
+      view = nextView;
+      page = 1;
+      const overview = view === 'overview';
+      const config = lists[overview ? queue : view];
+      filters = (overview && queue === 'novels') || view === 'novels' ? { status: '1' } : {};
+      for (const button of $('side-nav').querySelectorAll('[data-section]')) {
+        if (button.dataset.section === view) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      }
+      for (const button of $('queue-tabs').querySelectorAll('[data-queue]')) button.setAttribute('aria-pressed', String(button.dataset.queue === queue));
+      $('page-title').textContent = overview ? '管理概览' : config.title;
+      $('panel-title').textContent = overview ? '待审队列' : '记录列表';
+      $('overview').hidden = $('queue-tabs').hidden = !overview;
+      $('filters').hidden = overview || !(config.keyword || config.filters);
+      $('keyword').hidden = !config.keyword;
+      $('keyword').placeholder = config.keyword || '';
+      $('keyword').value = '';
+      statusField.hidden = !config.filters;
+      statusField.replaceChildren(...(config.filters || []).map(([value, label]) => option(value, label)));
+      statusField.value = filters.status || '';
+      $('subject-column').textContent = config.column;
+      $('date-column').textContent = config.date || (view === 'novels' ? '更新时间' : '提交时间');
+      $('date-column').hidden = view === 'categories';
+      refresh();
+    }
+
+    async function openDashboard() {
+      if (!demoMode && !token) { showGate('使用管理员账号登录，查看审核待办与管理记录。'); return; }
+      const current = token;
+      showGate('正在确认管理员权限…');
+      login.hidden = true;
+      $('gate-retry').hidden = true;
+      try {
+        const operator = demoMode ? demoRows.users[0] : await request('users/me');
+        if (current !== token) return;
+        if (!operator.roles?.includes('ADMIN')) { showGate('当前账号没有管理员权限。请使用管理员账号登录。'); return; }
+        account = operator;
+        $('gate').hidden = true;
+        $('dashboard').hidden = false;
+        inform('operator', operator.nickname || operator.username || '管理员');
+        $('logout').hidden = false;
+        $('demo-label').hidden = !demoMode;
+        switchView('overview');
+      } catch (error) {
+        if (current === token && ![401, 403].includes(error.code)) showGate('无法确认管理员权限，请重试。', true);
+      }
+    }
+
+    login.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const submit = $('login-submit');
+      if (submit.disabled) return;
+      submit.disabled = true;
+      inform('login-error', '');
+      try {
+        const fields = new FormData(login);
+        const data = await request('auth/login', { method: 'POST', auth: false, body: { username: fields.get('username').trim(), password: fields.get('password') } });
+        if (!data?.roles?.includes('ADMIN') || !data.token) { inform('login-error', '这个账号没有管理员权限。'); return; }
+        setToken(data.token);
+        await openDashboard();
+      } catch (error) { inform('login-error', error.code ? error.message : '登录失败，请重试。'); }
+      finally { login.elements.password.value = ''; submit.disabled = false; }
+    });
+
+    $('logout').addEventListener('click', async () => {
+      const button = $('logout');
+      button.disabled = true;
+      try {
+        if (!demoMode) await request('logout', { method: 'POST' });
+        setToken('');
+        showGate(demoMode ? '已退出本地演示。' : '已退出登录。');
+      } catch (error) { if (account) toast('退出登录失败，请重试。'); }
+      finally { button.disabled = false; }
+    });
+
+    for (const id of ['side-nav', 'metrics']) $(id).addEventListener('click', (event) => {
+      const button = event.target.closest('[data-section]');
+      if (button) switchView(button.dataset.section);
+    });
+    $('queue-tabs').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-queue]');
+      if (button && queue !== button.dataset.queue) { queue = button.dataset.queue; switchView('overview'); }
+    });
+    $('filters').addEventListener('submit', (event) => {
+      event.preventDefault();
+      filters = { keyword: $('keyword').hidden ? '' : $('keyword').value.trim(), status: statusField.hidden ? '' : statusField.value };
+      page = 1;
+      loadList();
+    });
+    $('previous').addEventListener('click', () => { if (page > 1) { page -= 1; loadList(); } });
+    $('next').addEventListener('click', () => { if (page < pageCount) { page += 1; loadList(); } });
+    $('refresh').addEventListener('click', refresh);
+    $('gate-retry').addEventListener('click', openDashboard);
+    $('action-form').addEventListener('submit', submitAction);
+    decision.addEventListener('change', choiceChanged);
+    $('cancel-action').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('cancel', (event) => { if (submitting) event.preventDefault(); });
+    dialog.addEventListener('close', () => { selection = undefined; });
+    window.addEventListener('pageshow', (event) => { if (event.persisted && !demoMode) { token = readToken(); openDashboard(); } });
+    openDashboard();
+  </script>
+</body>
+</html>

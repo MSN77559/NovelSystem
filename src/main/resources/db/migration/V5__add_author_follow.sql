@@ -1,0 +1,3 @@
+ALTER TABLE comment
+    ADD COLUMN deleted TINYINT NOT NULL DEFAULT 0
+    COMMENT '0正常 1已删除';

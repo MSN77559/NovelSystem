@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="zh-CN" data-paper="white" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>小说阅读 · 墨页</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #fff;
+      --ink: #1d1d1f;
+      --muted: #68686e;
+      --line: #e7e7ec;
+      --control: #f5f5f7;
+      --surface: rgb(255 255 255 / 88%);
+      --blue: #0071e3;
+      --reader-size: 19px;
+      --footer-height: 60px;
+      font-family: -apple-system, "SF Pro Display", Inter, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    :root[data-paper="cream"] {
+      --paper: #f7f4ef;
+      --line: #e6dfd5;
+      --control: #eee8df;
+      --surface: rgb(247 244 239 / 90%);
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --paper: #1c1c1e;
+      --ink: #f1f0f1;
+      --muted: #b4b4bc;
+      --line: #3b3b40;
+      --control: #2a2a2e;
+      --surface: rgb(28 28 30 / 90%);
+      --blue: #78b7ff;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body, h1, h2, p, fieldset { margin: 0; }
+    body { min-height: 100dvh; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    button:disabled { cursor: default; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+    .rail { width: calc(100% - 40px); max-width: 680px; margin-inline: auto; }
+    .icon { display: block; width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    @layer components {
+      .inline-flex { display: inline-flex; }
+      .items-center { align-items: center; }
+    }
+
+    .toolbar {
+      position: fixed;
+      z-index: 5;
+      inset: 0 0 auto;
+      padding-top: env(safe-area-inset-top);
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+      transition: transform 220ms ease, opacity 220ms ease;
+    }
+    .toolbar.is-hidden:not(:focus-within) { transform: translateY(-105%); opacity: 0; pointer-events: none; }
+    .toolbar-inner { display: grid; grid-template-columns: 61px minmax(0, 1fr) 61px; align-items: center; min-height: 56px; }
+    .back { justify-self: start; gap: 5px; min-height: 42px; color: var(--ink); font-size: 14px; }
+    .back:hover { color: var(--blue); }
+    .toolbar-title { overflow: hidden; color: var(--muted); font-size: 14px; font-weight: 550; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+
+    .catalog-toggle { justify-self: end; min-height: 42px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 550; }
+    .catalog-toggle:hover { color: var(--blue); }
+    .catalog { width: min(440px, calc(100% - 28px)); max-height: min(72dvh, 640px); margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); color: var(--ink); }
+    .catalog[open] { display: flex; flex-direction: column; }
+    .catalog::backdrop { background: rgb(19 22 28 / 36%); }
+    .catalog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 20px; border-bottom: 1px solid var(--line); }
+    .catalog-head h2 { font-size: 20px; font-weight: 600; }
+    .catalog-close { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--control); font-size: 22px; }
+    .catalog-body { padding: 10px; overflow: auto; overscroll-behavior: contain; }
+    .catalog-body p, .catalog-body .retry { margin: 8px 10px; }
+    .catalog-list { padding: 0; margin: 0; list-style: none; }
+    .catalog-list a { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 13px 11px; border-radius: 9px; font-size: 15px; overflow-wrap: anywhere; }
+    .catalog-list a:hover { background: var(--control); }
+    .catalog-list [aria-current] { background: var(--control); color: var(--blue); font-weight: 600; }
+    .catalog-list small { flex: none; font-size: 12px; }
+    .reading { padding-block: calc(clamp(96px, 10vw, 135px) + env(safe-area-inset-top)) calc(105px + env(safe-area-inset-bottom)); }
+    .chapter-title, .prose { font-family: Georgia, "Songti SC", SimSun, "宋体", serif; }
+    .chapter-title { margin-bottom: 32px; font-size: clamp(27px, 5.2vw, 38px); font-weight: 600; line-height: 1.42; letter-spacing: -.015em; overflow-wrap: anywhere; }
+    .prose { color: var(--ink); font-size: var(--reader-size); line-height: 1.9; overflow-wrap: anywhere; }
+    .prose p { white-space: pre-wrap; }
+    .prose p + p { margin-top: 1.2em; }
+    .message { color: var(--muted); font-size: 16px; line-height: 1.65; }
+    .retry { min-height: 40px; margin-top: 10px; padding: 0; border: 0; color: var(--blue); background: none; font-size: 14px; }
+    .retry:hover { text-decoration: underline; }
+
+    .reader-footer { position: fixed; z-index: 4; inset: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--surface); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    .reader-nav { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; min-height: var(--footer-height); }
+    .chapter-link { gap: 5px; min-height: 44px; padding-inline: 5px; font-size: 14px; font-weight: 550; white-space: nowrap; }
+    .chapter-link:first-child { justify-self: start; margin-inline-start: -5px; }
+    .chapter-link:last-child { justify-self: end; margin-inline-end: -5px; }
+    .chapter-link[href]:hover { color: var(--blue); }
+    .chapter-link[aria-disabled="true"] { color: var(--muted); cursor: default; opacity: .64; }
+    .chapter-link .icon { width: 13px; height: 13px; }
+    .read-progress { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .read-progress strong { margin-left: 4px; color: var(--ink); font-weight: 600; }
+    .nav-retry { position: fixed; inset: auto auto calc(var(--footer-height) + 4px + env(safe-area-inset-bottom)) max(20px, calc((100vw - 680px) / 2)); padding-inline: 8px; border-radius: 7px; background: var(--paper); }
+
+    .settings-toggle {
+      position: fixed;
+      z-index: 6;
+      right: max(17px, env(safe-area-inset-right));
+      bottom: calc(var(--footer-height) + 14px + env(safe-area-inset-bottom));
+      display: grid;
+      place-items: center;
+      width: 46px;
+      height: 46px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: var(--paper);
+      font-family: Georgia, serif;
+      font-size: 18px;
+      font-weight: 600;
+      transition: background-color 200ms ease, color 200ms ease;
+    }
+    .settings-toggle:hover, .settings-toggle[aria-expanded="true"] { color: var(--blue); background: var(--control); }
+    .settings {
+      position: fixed;
+      inset: auto max(17px, env(safe-area-inset-right)) calc(var(--footer-height) + 72px + env(safe-area-inset-bottom)) auto;
+      width: min(292px, calc(100vw - 34px));
+      max-height: calc(100dvh - var(--footer-height) - 86px - env(safe-area-inset-bottom));
+      margin: 0;
+      padding: 17px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 19px;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    .settings h2 { font-size: 17px; font-weight: 600; }
+    .setting { min-width: 0; margin-top: 15px; padding: 0; border: 0; }
+    .setting legend { margin-bottom: 6px; padding: 0; color: var(--muted); font-size: 13px; }
+    .setting-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 8px; }
+    .size-options { grid-template-columns: 1fr minmax(44px, auto) 1fr; }
+    .setting-option { min-height: 40px; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--control); font-size: 14px; }
+    .setting-option:hover:not(:disabled) { border-color: var(--blue); }
+    .setting-option[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); background: var(--paper); font-weight: 600; }
+    .setting-option:disabled { opacity: .5; }
+    .size-value { color: var(--muted); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+    @media (max-width: 790px) {
+      .reader-nav { padding-inline-end: 56px; }
+      .settings-toggle { bottom: calc(8px + env(safe-area-inset-bottom)); width: 44px; height: 44px; }
+      .settings { bottom: calc(var(--footer-height) + 8px + env(safe-area-inset-bottom)); }
+    }
+    @media (max-width: 360px) {
+      .rail { width: calc(100% - 32px); }
+      .chapter-link, .read-progress { font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+  </style>
+  <script defer src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" focusable="false" style="position:absolute">
+    <symbol id="previous-icon" viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></symbol>
+    <symbol id="next-icon" viewBox="0 0 24 24"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></symbol>
+  </svg>
+
+  <header class="toolbar" id="toolbar">
+    <div class="rail toolbar-inner">
+      <a class="back inline-flex items-center" id="back-to-book" href="categories.html" aria-label="返回"><svg class="icon" aria-hidden="true"><use href="#previous-icon"/></svg>返回</a>
+      <p class="toolbar-title" id="toolbar-title">小说阅读</p>
+      <button type="button" class="catalog-toggle" id="open-catalog" aria-haspopup="dialog" aria-controls="catalog">目录</button>
+    </div>
+  </header>
+
+  <main class="rail reading" id="reading" aria-busy="true">
+    <article aria-labelledby="chapter-title">
+      <h1 class="chapter-title" id="chapter-title" hidden></h1>
+      <div class="prose" id="prose" hidden></div>
+    </article>
+    <p class="message" id="chapter-status" role="status">正在加载章节…</p>
+    <button class="retry" id="retry-chapter" type="button" hidden>重新加载</button>
+  </main>
+
+  <dialog class="catalog" id="catalog" aria-labelledby="catalog-title">
+    <div class="catalog-head"><h2 id="catalog-title">章节目录</h2><form method="dialog"><button class="catalog-close" aria-label="关闭目录" autofocus>×</button></form></div>
+    <div class="catalog-body">
+      <p class="message" id="catalog-status" role="status"></p>
+      <ol class="catalog-list" id="catalog-list"></ol>
+      <button class="retry" id="retry-catalog" type="button" hidden>重新加载目录</button>
+    </div>
+  </dialog>
+
+  <footer class="reader-footer">
+    <nav class="rail reader-nav" aria-label="章节导航">
+      <a class="chapter-link inline-flex items-center" id="previous" role="link" aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="#previous-icon"/></svg>上一章</a>
+      <div class="read-progress" aria-label="本章阅读进度">本章进度<strong id="read-progress">0%</strong></div>
+      <a class="chapter-link inline-flex items-center" id="next" role="link" aria-disabled="true">下一章<svg class="icon" aria-hidden="true"><use href="#next-icon"/></svg></a>
+    </nav>
+    <button class="retry nav-retry" id="retry-navigation" type="button" hidden>翻章加载失败，重试</button>
+  </footer>
+
+  <button class="settings-toggle" id="settings-toggle" type="button" popovertarget="settings" aria-label="阅读设置" aria-expanded="false">Aa</button>
+  <section class="settings" id="settings" popover="auto" aria-labelledby="settings-title">
+    <h2 id="settings-title">阅读设置</h2>
+    <fieldset class="setting">
+      <legend>字号</legend>
+      <div class="setting-options size-options">
+        <button class="setting-option" id="smaller" type="button" aria-label="减小字号">A-</button>
+        <output class="size-value" id="font-size">19px</output>
+        <button class="setting-option" id="larger" type="button" aria-label="增大字号">A+</button>
+      </div>
+    </fieldset>
+    <fieldset class="setting">
+      <legend>纸张</legend>
+      <div class="setting-options">
+        <button class="setting-option" id="paper-white" type="button" aria-pressed="true">纯白</button>
+        <button class="setting-option" id="paper-cream" type="button" aria-pressed="false">米色</button>
+      </div>
+    </fieldset>
+    <fieldset class="setting">
+      <legend>外观</legend>
+      <div class="setting-options">
+        <button class="setting-option" id="theme-light" type="button" aria-pressed="true">浅色</button>
+        <button class="setting-option" id="theme-dark" type="button" aria-pressed="false">深色</button>
+      </div>
+    </fieldset>
+  </section>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const root = document.documentElement;
+    const reading = $('reading');
+    const toolbar = $('toolbar');
+    const panel = $('settings');
+    const prose = $('prose');
+    const status = $('chapter-status');
+    const chapterTitle = $('chapter-title');
+    const progress = $('read-progress');
+    const query = new URLSearchParams(location.search);
+    const demoMode = location.protocol === 'file:';
+    const novelId = query.get('id') || (demoMode ? '1' : '');
+    const isId = (value) => /^[1-9]\d*$/.test(String(value ?? ''));
+    const settingsKey = 'moye-reader-preferences';
+    const tokenKey = 'moye-auth-token';
+    const resumeAt = Math.max(0, Math.min(100, Number(query.get('progress')) || 0));
+    const minSize = 15;
+    const maxSize = 31;
+    const settings = { size: 19, paper: 'white', theme: 'light' };
+    let chapterId = query.get('chapter');
+    let hideTimer;
+    let progressFrame;
+    let latestWrite;
+    let leaving = false;
+    let readyToBookmark = false;
+    let bookmarkTimer;
+    let catalogRequest;
+    const catalog = $('catalog');
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+    try {
+      const stored = JSON.parse(localStorage.getItem(settingsKey));
+      if (Number.isInteger(stored?.size) && stored.size >= minSize && stored.size <= maxSize) settings.size = stored.size;
+      if (stored?.paper === 'cream') settings.paper = 'cream';
+      if (stored?.theme === 'dark') settings.theme = 'dark';
+    } catch { /* The reader works when local storage is unavailable. */ }
+
+    function currentProgress() {
+      const available = root.scrollHeight - root.clientHeight;
+      const percent = prose.hidden ? 0 : available <= 0 ? 100 : Math.round((scrollY / available) * 100);
+      return Math.max(0, Math.min(100, percent));
+    }
+
+    // Track the first visible text line so reflow does not change the reading position.
+    function characterRect(paragraph, offset) {
+      const text = paragraph.firstChild;
+      const range = document.createRange();
+      range.setStart(text, offset);
+      range.setEnd(text, offset + 1);
+      return range.getBoundingClientRect();
+    }
+
+    function firstAtOrBelow(length, bottom, line) {
+      let low = 0;
+      let high = length - 1;
+      while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (bottom(middle) <= line) low = middle + 1;
+        else high = middle;
+      }
+      return low;
+    }
+
+    function captureBookmark() {
+      if (prose.hidden || !isId(chapterId)) return null;
+      const percent = currentProgress();
+      if (scrollY < 1) return { edge: 'start', percent };
+      if (scrollY >= root.scrollHeight - root.clientHeight - 1) return { edge: 'end', percent };
+      const line = toolbar.offsetHeight + 12;
+      const paragraphs = prose.children;
+      const index = firstAtOrBelow(paragraphs.length, i => paragraphs[i].getBoundingClientRect().bottom, line);
+      const paragraph = paragraphs[index];
+      const offset = firstAtOrBelow(paragraph.firstChild.length, i => characterRect(paragraph, i).bottom, line);
+      return { index, offset, y: characterRect(paragraph, offset).top, percent };
+    }
+
+    function applyBookmark(mark) {
+      if (mark?.edge === 'start') { window.scrollTo(0, 0); return true; }
+      if (mark?.edge === 'end') { window.scrollTo(0, root.scrollHeight); return true; }
+      const p = prose.children[mark?.index];
+      if (!p || !Number.isInteger(mark.offset) || mark.offset < 0 || mark.offset >= p.firstChild.length || !Number.isFinite(mark.y)) return false;
+      window.scrollBy(0, characterRect(p, mark.offset).top - mark.y);
+      return true;
+    }
+
+    function bookmarkKey() {
+      return 'moye-passage:' + novelId + ':' + chapterId;
+    }
+
+    function storeBookmark() {
+      clearTimeout(bookmarkTimer);
+      if (!readyToBookmark) return;
+      const mark = captureBookmark();
+      if (mark) {
+        try { localStorage.setItem(bookmarkKey(), JSON.stringify(mark)); } catch { /* Storage is optional. */ }
+      }
+    }
+
+    function updateProgress() {
+      progressFrame = undefined;
+      progress.textContent = `${currentProgress()}%`;
+    }
+
+    function queueProgress() {
+      if (progressFrame === undefined) progressFrame = requestAnimationFrame(updateProgress);
+    }
+
+    function showSettingsValues() {
+      root.dataset.paper = settings.paper;
+      root.dataset.theme = settings.theme;
+      root.style.setProperty('--reader-size', `${settings.size}px`);
+      document.querySelector('meta[name="theme-color"]').content = settings.theme === 'dark' ? '#1c1c1e' : settings.paper === 'cream' ? '#f7f4ef' : '#ffffff';
+      $('font-size').textContent = `${settings.size}px`;
+      $('smaller').disabled = settings.size <= minSize;
+      $('larger').disabled = settings.size >= maxSize;
+      for (const value of ['white', 'cream']) $('paper-' + value).setAttribute('aria-pressed', String(settings.paper === value));
+      for (const value of ['light', 'dark']) $('theme-' + value).setAttribute('aria-pressed', String(settings.theme === value));
+      queueProgress();
+    }
+
+    function changeSettings(values) {
+      const mark = values.size && readyToBookmark ? captureBookmark() : null;
+      Object.assign(settings, values);
+      try { localStorage.setItem(settingsKey, JSON.stringify(settings)); } catch { /* Apply the setting for the current page. */ }
+      showSettingsValues();
+      if (mark) {
+        applyBookmark(mark);
+        storeBookmark();
+      }
+    }
+
+    $('smaller').addEventListener('click', () => changeSettings({ size: Math.max(minSize, settings.size - 2) }));
+    $('larger').addEventListener('click', () => changeSettings({ size: Math.min(maxSize, settings.size + 2) }));
+    $('paper-white').addEventListener('click', () => changeSettings({ paper: 'white', theme: 'light' }));
+    $('paper-cream').addEventListener('click', () => changeSettings({ paper: 'cream', theme: 'light' }));
+    $('theme-light').addEventListener('click', () => changeSettings({ theme: 'light' }));
+    $('theme-dark').addEventListener('click', () => changeSettings({ theme: 'dark' }));
+    showSettingsValues();
+
+    function scheduleToolbarHide() {
+      clearTimeout(hideTimer);
+      if (toolbar.classList.contains('is-hidden') || panel.matches(':popover-open') || catalog.open || toolbar.contains(document.activeElement)) return;
+      hideTimer = setTimeout(() => toolbar.classList.add('is-hidden'), 3000);
+    }
+
+    function revealToolbar() {
+      toolbar.classList.remove('is-hidden');
+      scheduleToolbarHide();
+    }
+
+    document.addEventListener('click', (event) => {
+      if (event.target.closest('a, button, #toolbar, #settings, #catalog, footer') || getSelection()?.toString()) return;
+      if (event.clientX < innerWidth * .2 || event.clientX > innerWidth * .8 || event.clientY < innerHeight * .15 || event.clientY > innerHeight * .85) return;
+      revealToolbar();
+    });
+    document.addEventListener('pointermove', scheduleToolbarHide, { passive: true });
+    window.addEventListener('scroll', () => {
+      queueProgress();
+      scheduleToolbarHide();
+      clearTimeout(bookmarkTimer);
+      bookmarkTimer = setTimeout(storeBookmark, 250);
+    }, { passive: true });
+    window.addEventListener('resize', queueProgress);
+    toolbar.addEventListener('focusin', revealToolbar);
+    toolbar.addEventListener('focusout', () => requestAnimationFrame(scheduleToolbarHide));
+    panel.addEventListener('toggle', () => {
+      $('settings-toggle').setAttribute('aria-expanded', String(panel.matches(':popover-open')));
+      scheduleToolbarHide();
+    });
+    scheduleToolbarHide();
+
+    async function getData(path) {
+      const response = await fetch(new URL(path, location.href), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw Object.assign(new Error('请求失败'), { code: response.status });
+      const result = JSON.parse(await response.text(), (key, value, context) => {
+        // Keep the original digits of database IDs used in links and requests.
+        if (/^(?:id|\w+Id)$/.test(key) && typeof value === 'number' && !Number.isSafeInteger(value) && context?.source) return context.source;
+        return value;
+      });
+      if (result.code !== 200) throw Object.assign(new Error(result.msg || '请求失败'), { code: result.code });
+      return result.data;
+    }
+
+    function chapterHeading(chapter) {
+      const title = chapter.title || '未命名章节';
+      return !chapter.chapterNo || /^第\s*.+?[章节回]/.test(title) ? title : `第 ${chapter.chapterNo} 章 · ${title}`;
+    }
+
+    function renderChapter(chapter) {
+      const title = chapterHeading(chapter);
+      chapterTitle.textContent = title;
+      chapterTitle.hidden = false;
+      $('toolbar-title').textContent = title;
+      document.title = `${title} · 墨页`;
+      const lines = (chapter.content || '').split(/\r\n|[\r\n]/).map((line) => line.trim()).filter(Boolean);
+      const paragraphs = lines.map((line) => {
+        const paragraph = document.createElement('p');
+        paragraph.textContent = line;
+        return paragraph;
+      });
+      prose.replaceChildren(...paragraphs);
+      prose.hidden = paragraphs.length === 0;
+      status.hidden = paragraphs.length > 0;
+      status.textContent = paragraphs.length ? '' : (chapter.paidHint || '本章暂无正文。');
+      if (paragraphs.length) {
+        let mark;
+        try { mark = JSON.parse(localStorage.getItem(bookmarkKey())); } catch { /* Use percentage when storage is unavailable. */ }
+        const explicitProgress = query.has('progress');
+        if ((explicitProgress && mark?.percent !== resumeAt) || !applyBookmark(mark)) {
+          window.scrollTo(0, (root.scrollHeight - root.clientHeight) * resumeAt / 100);
+        }
+        readyToBookmark = true;
+        if (explicitProgress && !demoMode) {
+          const url = new URL(location.href);
+          url.searchParams.delete('progress');
+          history.replaceState(null, '', url);
+        }
+      }
+      queueProgress();
+      revealToolbar();
+    }
+
+    function readerUrl(id) {
+      return `reader.html?id=${encodeURIComponent(novelId)}&chapter=${encodeURIComponent(id)}`;
+    }
+
+    function setNeighbor(link, id) {
+      if (isId(id)) {
+        link.href = readerUrl(id);
+        link.removeAttribute('aria-disabled');
+      } else {
+        link.removeAttribute('href');
+        link.setAttribute('aria-disabled', 'true');
+      }
+    }
+
+    function showNavigation(previousId, nextId) {
+      setNeighbor($('previous'), previousId);
+      setNeighbor($('next'), nextId);
+    }
+
+    function sessionToken() {
+      try { return sessionStorage.getItem(tokenKey); } catch { return null; }
+    }
+
+    function saveReading() {
+      storeBookmark();
+      const token = sessionToken();
+      if (!token || demoMode || prose.hidden || !isId(chapterId)) return null;
+      const value = currentProgress();
+      if (latestWrite?.progress === value) return latestWrite.promise;
+      const record = { progress: value };
+      const send = async () => {
+        try {
+          const response = await fetch(new URL('user/reading-history', location.href), {
+            method: 'POST', keepalive: true, signal: AbortSignal.timeout(1400),
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ novelId, chapterId, progress: value }),
+          });
+          const code = response.ok ? (await response.json()).code : response.status;
+          if (code === 401 && sessionToken() === token) sessionStorage.removeItem(tokenKey);
+          if (code !== 200 && latestWrite === record) latestWrite = undefined;
+        } catch {
+          if (latestWrite === record) latestWrite = undefined;
+        }
+      };
+      record.promise = latestWrite ? latestWrite.promise.then(send) : send();
+      latestWrite = record;
+      return record.promise;
+    }
+
+    document.addEventListener('click', event => {
+      const link = event.target.closest('#back-to-book, .chapter-link, #catalog-list a');
+      if (!link?.hasAttribute('href') || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (link.getAttribute('aria-current') === 'page') {
+        event.preventDefault();
+        catalog.close();
+        return;
+      }
+      if (leaving) { event.preventDefault(); return; }
+      const saved = saveReading();
+      if (!saved) return;
+      event.preventDefault();
+      leaving = true;
+      saved.finally(() => location.assign(link.href));
+    });
+    document.addEventListener('keydown', event => {
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+          catalog.open || panel.matches(':popover-open') || event.target.closest('input, textarea, select, [contenteditable="true"]') ||
+          getSelection()?.toString()) return;
+      const link = event.key === 'ArrowLeft' ? $('previous') : event.key === 'ArrowRight' ? $('next') : null;
+      if (link?.hasAttribute('href')) {
+        event.preventDefault();
+        link.click();
+      }
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) saveReading(); });
+    window.addEventListener('pagehide', saveReading);
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) { latestWrite = undefined; leaving = false; queueProgress(); }
+    });
+
+    async function loadNavigation() {
+      $('retry-navigation').hidden = true;
+      try {
+        const data = await getData(`novels/${novelId}/chapters/${chapterId}/navigation`);
+        showNavigation(data.prevChapterId, data.nextChapterId);
+      } catch {
+        $('retry-navigation').hidden = false;
+      }
+    }
+
+    const demoText = [
+      '暮色从山脊落下来时，渡口还有一盏灯亮着。守灯的少年坐在石阶上，听水拍着船桩。风从河对岸来，带着晒过的芦苇味，灯焰却朝着相反的方向偏了一下。',
+      '每到这个时辰，镇上的船早已系紧了缆绳。那一晚，河心偏偏浮出一只竹筏，无人摇橹，也不见篙子。竹筏转了半圈，贴着石阶停下，仿佛晓得有人在等它。',
+      '筏上只搁着一封信。信封没有沾水，封口用的是河西才有的青泥。少年把灯举近了些，才发现信封上写着自己的名字。那笔锋有些熟，最后一笔尤其像师父教他的写法。',
+      '他没有立刻拆信。许多年前，师父说过，凡是从水上漂来的东西，都得等到潮退才能带走。河里看似一条路，底下却有着许多岔口，有些东西过界时，总会忘了些什么。',
+      '石阶下的水退得很慢。他把信放在膝上，用手掌压住，隔着薄纸摸到一个折痕。远处有人喊了一声，大概是在唤孩子吃饭。紧接着，对岸一间屋子的灯熄了。',
+      '等水露出第三阶石头，他才揭开青泥。纸上画着一条弯弯曲曲的山路，沿路圈了三个地名。最末一个地名是空的，圈里只有一点淡墨，像写信人停笔时正好望向窗外。',
+      '落款是十年前。少年怔了半晌，又低头看了一遍。那年他还不识字，常把石阶最矮的一格当作自己的位置。师父从镇上买回毛笔，也是从那一年开始教他写名字。',
+      '他折好信纸，准备回去问问师父。才转过身，河风忽然停了。平日沉在水里的石阶一层层露出来，灯光沿着石面爬下去，照见第三阶正中央有串很浅的脚印。',
+      '脚印向河中延伸，并未折返。少年把信收进衣襟，提起灯，沿石阶往下走了几级。走到水将漫过鞋面时，他听见身后传来师父的声音。那声音只说了两个字。',
+      '别回头。',
+    ];
+
+    function demoCatalog() {
+      const names = novelId === '1' ? ['渡口的灯', '十年前的信', '入山', '雾中来客', '归舟', '山城夜话'] : ['序幕', '不期而遇', '旧事', '归途'];
+      return names.map((title, index) => ({ id: String(index + 1), title, chapterNo: index + 1 }));
+    }
+
+    function getCatalog() {
+      if (!catalogRequest) {
+        catalogRequest = (demoMode ? Promise.resolve(demoCatalog()) : getData('novels/' + novelId + '/chapters'))
+          .then(items => items.sort((a, b) => Number(a.chapterNo) - Number(b.chapterNo)))
+          .catch(error => { catalogRequest = undefined; throw error; });
+      }
+      return catalogRequest;
+    }
+
+    async function fillCatalog() {
+      const list = $('catalog-list');
+      const message = $('catalog-status');
+      $('retry-catalog').hidden = true;
+      message.hidden = false;
+      message.textContent = '正在加载目录…';
+      try {
+        const entries = await getCatalog();
+        const rows = document.createDocumentFragment();
+        for (const entry of entries) {
+          const li = document.createElement('li');
+          const link = document.createElement('a');
+          link.href = readerUrl(entry.id);
+          link.textContent = chapterHeading(entry);
+          if (String(entry.id) === chapterId) {
+            link.setAttribute('aria-current', 'page');
+            link.append(Object.assign(document.createElement('small'), { textContent: '正在读' }));
+          }
+          li.append(link);
+          rows.append(li);
+        }
+        list.replaceChildren(rows);
+        message.hidden = entries.length > 0;
+        message.textContent = entries.length ? '' : '这本小说暂无已发布章节。';
+        if (catalog.open) list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+      } catch {
+        message.textContent = '目录加载失败，可继续阅读当前章节。';
+        $('retry-catalog').hidden = false;
+      }
+    }
+
+    $('open-catalog').disabled = !isId(novelId);
+    $('open-catalog').addEventListener('click', () => {
+      catalog.showModal();
+      clearTimeout(hideTimer);
+      fillCatalog();
+    });
+    $('retry-catalog').addEventListener('click', fillCatalog);
+    catalog.addEventListener('close', revealToolbar);
+
+    function loadDemo() {
+      const names = demoCatalog();
+      chapterId = chapterId || '1';
+      const index = Number(chapterId) - 1;
+      if (!names[index]) {
+        status.textContent = '示例章节不存在。';
+        return;
+      }
+      const content = novelId === '1' && index === 0 ? demoText.join('\n\n') : [
+        '夜深了，街上的灯一盏接着一盏熄灭，只有转角那间小铺还开着门。她在门外停了一会儿，听见有人把茶杯搁在窗台上。',
+        '这里是本地示例。通过平台打开小说，即可阅读对应的已发布章节。',
+      ].join('\n\n');
+      renderChapter({ ...names[index], content });
+      showNavigation(index > 0 ? index : null, index + 1 < names.length ? index + 2 : null);
+    }
+
+    async function loadChapter() {
+      reading.setAttribute('aria-busy', 'true');
+      $('retry-chapter').hidden = true;
+      status.hidden = false;
+      status.textContent = '正在加载章节…';
+      try {
+        if (!isId(novelId) || (chapterId !== null && !isId(chapterId))) {
+          status.textContent = '请从书籍详情选择要阅读的章节。';
+          return;
+        }
+        $('back-to-book').href = `book.html?id=${encodeURIComponent(novelId)}`;
+        if (demoMode) {
+          loadDemo();
+          return;
+        }
+        let firstCatalog;
+        if (!chapterId) {
+          firstCatalog = await getCatalog();
+          if (!firstCatalog.length) {
+            status.textContent = '这本小说暂无已发布章节。';
+            return;
+          }
+          chapterId = String(firstCatalog[0].id);
+          if (!isId(chapterId)) throw new Error('无效章节');
+          history.replaceState(null, '', readerUrl(chapterId));
+        }
+        const chapter = await getData(`novels/${novelId}/chapters/${chapterId}`);
+        renderChapter(chapter);
+        if (firstCatalog) showNavigation(null, firstCatalog[1]?.id);
+        else loadNavigation();
+      } catch (error) {
+        status.textContent = error.code === 404 ? '该章节暂不可阅读。' : '章节加载失败，请重试。';
+        $('retry-chapter').hidden = error.code === 404;
+      } finally {
+        reading.setAttribute('aria-busy', 'false');
+      }
+    }
+
+    $('retry-chapter').addEventListener('click', loadChapter);
+    $('retry-navigation').addEventListener('click', loadNavigation);
+    loadChapter();
+  </script>
+</body>
+</html>
