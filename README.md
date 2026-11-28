@@ -1,4 +1,4 @@
-# AI Novel Platform · AI 智能小说平台
+# Novel Platform · 小说平台
 
 基于 Spring Boot 的在线小说平台后端，覆盖读者阅读、作者创作与管理员审核发布流程。
 
